@@ -11,6 +11,7 @@ extern bool isWebStarted;
 
 // Global states
 extern bool isMusicMode;
+extern bool isPcSyncMode;
 extern WiFiClient telnetClient;
 
 // Light state

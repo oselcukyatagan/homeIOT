@@ -16,6 +16,7 @@ WiFiServer webServer(80);
 bool isWebStarted = false;
 
 bool isMusicMode = false;
+bool isPcSyncMode = false;
 
 bool dirChangePending = false;
 unsigned long dirChangeTime = 0;
@@ -49,6 +50,8 @@ WiFiClient telnetClient;
 // ================= FORWARD DECLARATIONS =================
 void handleBlinds();
 void handleMusic();
+void setupPcSync();
+void handlePcSync();
 
 bool onRangeValue(const String &, int &);
 bool onAdjustRangeValue(const String &, int &);
@@ -73,6 +76,7 @@ bool onAdjustRangeValue(const String &deviceId, int &rangeValueDelta) {
 
 bool onPowerState(const String &deviceId, bool &state) {
   isMusicMode = false;
+  isPcSyncMode = false;
   lightPower = state;
 
   if (lightPower) {
@@ -93,43 +97,51 @@ bool onPowerState(const String &deviceId, bool &state) {
 }
 
 
+// Color and brightness only store the value and never turn the light on, since
+// SinricPro resends them on reconnect. Only onPowerState turns the light on/off.
 bool onColor(const String &deviceId, byte &r, byte &g, byte &b) {
-  isMusicMode = false;
-  lightPower = true;
-
   targetR = r;
   targetG = g;
   targetB = b;
 
-  int scaledR = (targetR * currentBrightness) / 100;
-  int scaledG = (targetG * currentBrightness) / 100;
-  int scaledB = (targetB * currentBrightness) / 100;
+  if (lightPower) {
+    isMusicMode = false;
+    isPcSyncMode = false;
 
-  setLEDs(scaledR, scaledG, scaledB);
+    int scaledR = (targetR * currentBrightness) / 100;
+    int scaledG = (targetG * currentBrightness) / 100;
+    int scaledB = (targetB * currentBrightness) / 100;
 
-  Serial.printf("Color set: R=%d G=%d B=%d\r\n", targetR, targetG, targetB);
+    setLEDs(scaledR, scaledG, scaledB);
+  }
+
+  const char *result = lightPower ? "applied" : "stored, light off";
+  Serial.printf("Color set: R=%d G=%d B=%d (%s)\r\n", targetR, targetG, targetB, result);
   if (telnetClient && telnetClient.connected()) {
-    telnetClient.printf("Color set: R=%d G=%d B=%d\r\n", targetR, targetG, targetB);
+    telnetClient.printf("Color set: R=%d G=%d B=%d (%s)\r\n", targetR, targetG, targetB, result);
   }
 
   return true;
 }
 
 bool onBrightness(const String &deviceId, int &brightness) {
-  isMusicMode = false;
+  currentBrightness = constrain(brightness, 0, 100);
 
-  currentBrightness = brightness;   // 0–100
-  lightPower = true;
+  if (lightPower) {
+    isMusicMode = false;
+    isPcSyncMode = false;
 
-  int r = (targetR * currentBrightness) / 100;
-  int g = (targetG * currentBrightness) / 100;
-  int b = (targetB * currentBrightness) / 100;
+    int r = (targetR * currentBrightness) / 100;
+    int g = (targetG * currentBrightness) / 100;
+    int b = (targetB * currentBrightness) / 100;
 
-  setLEDs(r, g, b);
+    setLEDs(r, g, b);
+  }
 
-  Serial.printf("Brightness: %d%%\r\n", currentBrightness);
+  const char *result = lightPower ? "applied" : "stored, light off";
+  Serial.printf("Brightness: %d%% (%s)\r\n", currentBrightness, result);
   if (telnetClient && telnetClient.connected()) {
-    telnetClient.printf("Brightness: %d%%\r\n", currentBrightness);
+    telnetClient.printf("Brightness: %d%% (%s)\r\n", currentBrightness, result);
   }
 
   return true;
@@ -285,6 +297,8 @@ void setup() {
   webServer.begin();
   isWebStarted = true;
 
+  setupPcSync();
+
   SinricProBlinds &myBlinds = SinricPro[BLINDS_ID];
   myBlinds.onRangeValue(onRangeValue);
   myBlinds.onAdjustRangeValue(onAdjustRangeValue);
@@ -326,6 +340,7 @@ void loop() {
 
   handleBlinds();
   handleMusic();
+  handlePcSync();
   checkWebClient();
 
   handleTelnet();
