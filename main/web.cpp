@@ -10,6 +10,7 @@ void sendHtmlResponse(WiFiClient &client) {
   client.print(".btn{padding:15px;margin:5px;width:100px;cursor:pointer;border:none;border-radius:5px;color:white;font-weight:bold;}");
   client.print(".u{background:#555}.d{background:#555}.s{background:#f44336}");
   client.print(".c_music{background:#E91E63;width:80%;display:block;margin:10px auto;}");
+  client.print(".c_pc{background:#3F51B5;width:80%;display:block;margin:10px auto;}");
   client.print(".c_exit{background:#D32F2F;width:80%;display:block;margin:10px auto;border:2px solid #fff;}");
   client.print("body{font-family:sans-serif;text-align:center;margin-top:20px;background:#f0f0f0}");
   client.print(".timer{font-size:1.1em;color:#333;margin:10px;padding:15px;background:#fff;display:inline-block;border-radius:8px;border:1px solid #ccc;box-shadow: 0 2px 4px rgba(0,0,0,0.1);}");
@@ -25,6 +26,7 @@ void sendHtmlResponse(WiFiClient &client) {
   client.print("<hr>");
   client.print("<h3>Modes</h3>");
   client.print("<a href='/MUSIC'><button class='btn c_music'>MUSIC MODE</button></a>");
+  client.print("<a href='/PC_SYNC'><button class='btn c_pc'>PC SYNC</button></a>");
   client.print("<a href='/EXIT_MUSIC'><button class='btn c_exit'>EXIT MUSIC (RED)</button></a>");
   client.print("</body></html>");
 }
@@ -47,12 +49,19 @@ void checkWebClient() {
           else if (req.indexOf("/STOP") >= 0) blindTarget = blindPos;
           
           // Music Logic
+          else if (req.indexOf("/PC_SYNC") >= 0) {
+            isPcSyncMode = true;
+            isMusicMode = false;
+            lightPower = true;
+          }
           else if (req.indexOf("/MUSIC") >= 0) {
             isMusicMode = true;
+            isPcSyncMode = false;
             lightPower = true;
           }
           else if (req.indexOf("/EXIT_MUSIC") >= 0) {
             isMusicMode = false;
+            isPcSyncMode = false;
             targetR = 255; targetG = 0; targetB = 0;
             setLEDs(255, 0, 0);
             lightPower = true;

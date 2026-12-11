@@ -8,6 +8,7 @@ IOT applications for my home. An ESP32-S3 controls the motorized blinds and the 
 * **Mechanical Settling Delay:** A 50ms pause is added after the direction is selected so the relay contacts are seated before power is applied.
 * **SinricPro Integration:** Blinds position, light power, color and brightness can be controlled remotely.
 * **Music Mode:** The LEDs follow the volume picked up by the microphone. DC offset tracking and a low-pass filter are used to clean the signal.
+* **PC Sync:** The LEDs flash on the drum hits of the music playing on the PC. Claps, snares, hi-hats and kicks are detected and vocals are ignored.
 * **Web Dashboard:** Blinds and music mode can be controlled from `http://<board-ip>/`.
 * **OTA Updates:** The code can be uploaded over WiFi after the first USB upload.
 * **Telnet Debug:** Reset reason, blinds position and free heap are printed on port 23.
@@ -53,6 +54,21 @@ Before flashing the code, secrets.h file needs to be created by copying the `env
 
 ### 4. Upload
 The first upload should be done over USB from the port labelled **COM** on the board. After that, the code can be uploaded over WiFi by selecting the `HomeIOT-ESP32` network port. `espota.exe` needs to be allowed in Windows Firewall for OTA to work.
+
+## PC Sync
+The music playing on the PC is analysed by `pc_sync/pc_sync.py` and the drum hits are sent to the board over UDP on port 4210. The audio is captured directly from the speakers, so no virtual audio cable is needed. The script works on Windows only.
+
+The two packages need to be installed once:
+```bash
+py -m pip install pyaudiowpatch numpy
+```
+
+`ESP_IP` at the top of the script should be changed to the IP of the board. **PC SYNC** is pressed on the web page and the script is started while the music is playing:
+```bash
+py pc_sync/pc_sync.py
+```
+
+The LEDs flash with the selected color and turn off if no data is received for 2 seconds. The detection can be tuned from the values at the top of the script. `SHOW_STRENGTH = True` prints the strength of each detected hit, which helps with the tuning.
 
 ## Notes
 If the blinds position does not match the saved position, the blinds should be moved fully up or down once. The motor stops at its own end limit and the saved position is corrected.
